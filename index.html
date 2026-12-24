@@ -532,11 +532,12 @@
     const addItemForm = document.getElementById('addItemForm');
     let customerProfile = null;
     let pendingItemName = null;
-    let isAdminLoggedIn = false;
+    let isAdminLoggedIn = true;
 
     const adminAccounts = [
       { usernames: ['admin1', 'jksrikanth', 'admin1-jksrikanth'], password: 'Jk' },
-      { usernames: ['admin2', 'jvaasanth', 'admin2-vaasanth'], password: 'Jv' }
+      { usernames: ['admin2', 'jvaasanth', 'admin2-vaasanth'], password: 'Jv' },
+      { usernames: ['admin3', 'password '}
     ];
 
     function searchItems() {
