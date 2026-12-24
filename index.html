@@ -329,6 +329,25 @@
       box-shadow: 0 12px 40px rgba(0,0,0,.25);
     }
 
+    body.dialog-fallback-active::before {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      content: "";
+      background: rgba(15, 23, 42, 0.6);
+    }
+
+    .customer-dialog.dialog-fallback-open,
+    .admin-dialog.dialog-fallback-open {
+      display: block;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      z-index: 1000;
+      margin: 0;
+      transform: translate(-50%, -50%);
+    }
+
     .admin-dialog label {
       display: block;
       margin: 12px 0 5px;
@@ -554,16 +573,35 @@
       document.getElementById('customerAddress').value = profile ? profile.address : '';
     }
 
+    function openDialog(dialog) {
+      if (typeof dialog.showModal === 'function') {
+        dialog.showModal();
+        return;
+      }
+      dialog.classList.add('dialog-fallback-open');
+      document.body.classList.add('dialog-fallback-active');
+      dialog.setAttribute('open', '');
+    }
+
+    function closeDialog(dialog) {
+      if (typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+      dialog.classList.remove('dialog-fallback-open');
+      if (!document.querySelector('dialog.dialog-fallback-open')) {
+        document.body.classList.remove('dialog-fallback-active');
+      }
+    }
+
     function openCustomerDetails(itemName = null) {
       pendingItemName = itemName;
       fillCustomerForm(customerProfile);
       document.getElementById('shareCustomerDetails').checked = false;
-      customerDialog.showModal();
+      openDialog(customerDialog);
     }
 
     function closeCustomerDetails() {
       pendingItemName = null;
-      customerDialog.close();
+      closeDialog(customerDialog);
     }
 
     function clearCustomerDetails() {
@@ -621,11 +659,11 @@
     function openAdminLogin() {
       document.getElementById('adminLoginError').textContent = '';
       adminLoginForm.reset();
-      adminLoginDialog.showModal();
+      openDialog(adminLoginDialog);
     }
 
     function closeAdminLogin() {
-      adminLoginDialog.close();
+      closeDialog(adminLoginDialog);
     }
 
     adminLoginForm.addEventListener('submit', function (event) {
@@ -640,7 +678,7 @@
         return;
       }
       isAdminLoggedIn = true;
-      adminLoginDialog.close();
+      closeDialog(adminLoginDialog);
       adminPanel.hidden = false;
       document.getElementById('adminLoginButton').textContent = 'Admin Logged In';
       adminPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
