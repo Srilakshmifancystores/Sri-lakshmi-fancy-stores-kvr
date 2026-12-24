@@ -188,6 +188,13 @@
       font-size: 16px;
     }
 
+    .item-image {
+      width: 100%;
+      aspect-ratio: 1;
+      object-fit: cover;
+      border-radius: 6px;
+    }
+
     .price {
       color: #059669;
       font-weight: bold;
@@ -313,6 +320,20 @@
       border: 1px solid #cbd5e1;
       border-radius: 6px;
       font: inherit;
+    }
+
+    .image-upload-preview {
+      display: block;
+      width: 100%;
+      max-width: 140px;
+      margin-top: 8px;
+      border-radius: 6px;
+    }
+
+    .image-upload-help {
+      margin: 6px 0 0;
+      color: #475569;
+      font-size: 13px;
     }
 
     .admin-panel button,
@@ -463,7 +484,7 @@
 
   <section class="admin-panel" id="adminPanel" hidden aria-labelledby="adminPanelTitle">
     <h2 id="adminPanelTitle">Admin: Add an Item</h2>
-    <p>Admins can add items and delete any listing. Customers can choose the quantity on each item before ordering.</p>
+    <p>Admins can add items and delete any listing. Customers can choose the quantity on each item before ordering. Images are saved in this browser.</p>
     <form class="admin-form" id="addItemForm">
       <div>
         <label for="newItemCategory">Type</label>
@@ -479,7 +500,12 @@
       <div>
         <label for="newItemPrice">Price (e.g. ₹100 or ₹5 per side)</label>
         <input id="newItemPrice" maxlength="40" required>
-        <div><label for="product image"><input type="file", id="newItemImage"></label></div>
+      </div>
+      <div>
+        <label for="newItemImage">Product photo (optional)</label>
+        <input id="newItemImage" type="file" accept="image/*" capture="environment">
+        <img id="newItemImagePreview" class="image-upload-preview" alt="Selected product photo preview" hidden>
+        <p class="image-upload-help" id="newItemImageStatus" aria-live="polite">Choose a photo or take one with your camera.</p>
       </div>
       <button type="submit">Add Item</button>
     </form>
@@ -549,6 +575,12 @@
     const adminPanel = document.getElementById('adminPanel');
     const adminLoginForm = document.getElementById('adminLoginForm');
     const addItemForm = document.getElementById('addItemForm');
+    const itemImageInput = document.getElementById('newItemImage');
+    const itemImagePreview = document.getElementById('newItemImagePreview');
+    const itemImageStatus = document.getElementById('newItemImageStatus');
+    const addItemButton = addItemForm.querySelector('button[type="submit"]');
+    let selectedItemImage = null;
+    let itemImageProcessing = false;
     let customerProfile = null;
     let pendingItemName = null;
     let isAdminLoggedIn = true;
@@ -684,12 +716,20 @@
       adminPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
 
-    function addSavedItem(category, name, price) {
+    function addSavedItem(category, name, price, image) {
       const section = document.getElementById(category);
       if (!section) return;
       const grid = section.querySelector('.card-grid');
       const card = document.createElement('div');
       card.className = 'card item';
+      if (typeof image === 'string' && image.startsWith('data:image/')) {
+        const itemImage = document.createElement('img');
+        itemImage.className = 'item-image';
+        itemImage.src = image;
+        itemImage.alt = name;
+        itemImage.loading = 'lazy';
+        card.appendChild(itemImage);
+      }
       const title = document.createElement('h3');
       title.textContent = name;
       const itemPrice = document.createElement('p');
@@ -709,7 +749,7 @@
         if (!Array.isArray(savedItems)) return;
         savedItems.forEach(function (item) {
           if (item && ['products', 'services'].includes(item.category) && item.name && item.price) {
-            addSavedItem(item.category, String(item.name), String(item.price));
+            addSavedItem(item.category, String(item.name), String(item.price), item.image);
           }
         });
       } catch (error) {
@@ -717,16 +757,87 @@
       }
     }
 
+    function prepareItemImage(file) {
+      return new Promise(function (resolve, reject) {
+        if (!file.type.startsWith('image/')) {
+          reject(new Error('Choose an image file.'));
+          return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+          reject(new Error('Choose an image smaller than 10 MB.'));
+          return;
+        }
+
+        const objectUrl = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = function () {
+          URL.revokeObjectURL(objectUrl);
+          const maxDimension = 1000;
+          const scale = Math.min(1, maxDimension / Math.max(image.naturalWidth, image.naturalHeight));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(image.naturalWidth * scale);
+          canvas.height = Math.round(image.naturalHeight * scale);
+          const context = canvas.getContext('2d');
+          if (!context) {
+            reject(new Error('This browser cannot process the selected image.'));
+            return;
+          }
+          context.fillStyle = '#ffffff';
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          try {
+            resolve(canvas.toDataURL('image/jpeg', 0.78));
+          } catch (error) {
+            reject(new Error('The selected image could not be processed.'));
+          }
+        };
+        image.onerror = function () {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error('This image format could not be opened. Choose a different photo.'));
+        };
+        image.src = objectUrl;
+      });
+    }
+
+    itemImageInput.addEventListener('change', async function () {
+      const file = itemImageInput.files[0];
+      selectedItemImage = null;
+      itemImagePreview.hidden = true;
+      if (!file) {
+        itemImageStatus.textContent = 'Choose a photo or take one with your camera.';
+        return;
+      }
+
+      itemImageProcessing = true;
+      addItemButton.disabled = true;
+      itemImageInput.disabled = true;
+      itemImageStatus.textContent = 'Preparing photo…';
+      try {
+        selectedItemImage = await prepareItemImage(file);
+        itemImagePreview.src = selectedItemImage;
+        itemImagePreview.hidden = false;
+        itemImageStatus.textContent = 'Photo ready to add.';
+      } catch (error) {
+        itemImageInput.value = '';
+        itemImageStatus.textContent = error.message;
+      } finally {
+        itemImageProcessing = false;
+        addItemButton.disabled = false;
+        itemImageInput.disabled = false;
+      }
+    });
+
     addItemForm.addEventListener('submit', function (event) {
       event.preventDefault();
-      if (!isAdminLoggedIn) return;
+      if (!isAdminLoggedIn || itemImageProcessing) return;
       const item = {
         category: document.getElementById('newItemCategory').value,
         name: document.getElementById('newItemName').value.trim(),
-        price: document.getElementById('newItemPrice').value.trim()
+        price: document.getElementById('newItemPrice').value.trim(),
+        image: selectedItemImage
       };
       if (!item.name || !item.price) return;
-      addSavedItem(item.category, item.name, item.price);
+      addSavedItem(item.category, item.name, item.price, item.image);
       try {
         const savedItems = JSON.parse(localStorage.getItem('sriLakshmiStoreItems') || '[]');
         savedItems.push(item);
@@ -735,6 +846,10 @@
         alert('Item was added for this session, but could not be saved in this browser.');
       }
       addItemForm.reset();
+      selectedItemImage = null;
+      itemImagePreview.removeAttribute('src');
+      itemImagePreview.hidden = true;
+      itemImageStatus.textContent = 'Choose a photo or take one with your camera.';
     });
 
     document.getElementById('adminLogoutButton').addEventListener('click', function () {
@@ -993,7 +1108,7 @@
         }
       }
 
-      window.addSavedItem = function (category, name, price) {
+      window.addSavedItem = function (category, name, price, image) {
         const section = document.getElementById(category);
         if (!section) return;
         const grid = section.querySelector('.card-grid');
@@ -1002,6 +1117,14 @@
         const card = document.createElement('div');
         card.className = 'card item';
         card.dataset.itemKey = key;
+        if (typeof image === 'string' && image.startsWith('data:image/')) {
+          const itemImage = document.createElement('img');
+          itemImage.className = 'item-image';
+          itemImage.src = image;
+          itemImage.alt = name;
+          itemImage.loading = 'lazy';
+          card.appendChild(itemImage);
+        }
         const title = document.createElement('h3');
         title.textContent = name;
         const itemPrice = document.createElement('p');
