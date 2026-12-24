@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sri Lakshmi Fancy Stores</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #f4f6f9;
+      color: #333;
+    }
+
+    header {
+      background-color: #1a56db;
+      color: white;
+      text-align: center;
+      padding: 20px 10px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 26px;
+      color: #ffffff;
+    }
+
+    header p {
+      margin: 5px 0 0;
+      font-size: 14px;
+      color: #dbeafe;
+    }
+
+    .search-container {
+      padding: 15px;
+      text-align: center;
+      background-color: #ffffff;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+    }
+
+    .search-container input {
+      width: 90%;
+      max-width: 500px;
+      padding: 12px 15px;
+      font-size: 15px;
+      border: 1px solid #ccc;
+      border-radius: 25px;
+      outline: none;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin: 15px 0;
+    }
+
+    .tabs button {
+      padding: 10px 25px;
+      font-size: 16px;
+      border: none;
+      border-radius: 20px;
+      background-color: #1a56db;
+      color: white;
+      cursor: pointer;
+    }
+
+    .customer-dialog {
+      width: min(92vw, 460px);
+      max-height: 85vh;
+      overflow-y: auto;
+      border: 0;
+      border-radius: 14px;
+      padding: 24px;
+      box-sizing: border-box;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.25);
+    }
+
+    .customer-dialog::backdrop,
+    .admin-dialog::backdrop {
+      background: rgba(15, 23, 42, 0.6);
+    }
+
+    .customer-dialog h2 {
+      margin-top: 0;
+      color: #1a56db;
+    }
+
+    .customer-dialog label {
+      display: block;
+      margin: 14px 0 5px;
+      font-weight: bold;
+    }
+
+    .customer-dialog input:not([type="checkbox"]),
+    .customer-dialog textarea {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font: inherit;
+    }
+
+    .customer-dialog .privacy-note {
+      color: #475569;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .customer-dialog .consent {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-weight: normal;
+    }
+
+    .customer-dialog .consent input {
+      margin-top: 3px;
+    }
+
+    .dialog-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    .dialog-actions button,
+    .admin-panel button,
+    .admin-dialog button {
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .save-customer-btn,
+    .admin-dialog button[type="submit"] {
+      background: #1a56db;
+      color: white;
+    }
+
+    .clear-customer-btn {
+      background: #e2e8f0;
+      color: #1e293b;
+    }
+
+    .cancel-customer-btn,
+    .admin-dialog .admin-cancel {
+      background: white;
+      border: 1px solid #cbd5e1 !important;
+      color: #334155;
+    }
+
+    .section {
+      padding: 10px 15px;
+      max-width: 800px;
+      margin: auto;
+    }
+
+    .section h2 {
+      color: #1a56db;
+      border-bottom: 2px solid #1a56db;
+      padding-bottom: 5px;
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-top: 10px;
+    }
+
+    .card {
+      background: white;
+      padding: 15px;
+      border-radius: 10px;
+      text-align: center;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+
+    .card h3 {
+      margin: 8px 0;
+      font-size: 16px;
+    }
+
+    .price {
+      color: #059669;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+
+    .order-btn {
+      background-color: #f59e0b;
+      color: white;
+      border: none;
+      padding: 8px 15px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    .quantity-control {
+      display: block;
+      margin: 10px 0;
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    .quantity-control input {
+      width: 64px;
+      margin-left: 6px;
+      padding: 6px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      font: inherit;
+    }
+
+    .admin-delete {
+      display: none;
+      margin-top: 8px;
+      padding: 7px 10px;
+      border: 0;
+      border-radius: 5px;
+      background: #dc2626;
+      color: white;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    body.admin-mode .admin-delete {
+      display: inline-block;
+    }
+
+    .cart-dialog {
+      width: min(92vw, 520px);
+      max-height: 85vh;
+      overflow-y: auto;
+      border: 0;
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 12px 40px rgba(0,0,0,.25);
+    }
+
+    .cart-dialog::backdrop { background: rgba(15, 23, 42, .6); }
+
+    .cart-line {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .cart-line p { margin: 4px 0 0; color: #475569; font-size: 14px; }
+    .cart-line button, .cart-actions button {
+      border: 0;
+      border-radius: 6px;
+      padding: 9px 12px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .cart-remove { background: #fee2e2; color: #b91c1c; }
+    .cart-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .cart-checkout { background: #15803d; color: white; }
+    .cart-close { background: #e2e8f0; color: #1e293b; }
+    .cart-quantity {
+      width: 62px;
+      padding: 6px;
+      border: 1px solid #cbd5e1;
+      border-radius: 5px;
+      font: inherit;
+    }
+
+
+    .admin-panel {
+      max-width: 800px;
+      margin: 18px auto;
+      padding: 18px;
+      border: 2px solid #1a56db;
+      border-radius: 12px;
+      background: #eff6ff;
+    }
+
+    .admin-panel[hidden] {
+      display: none;
+    }
+
+    .admin-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+
+    .admin-form label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 5px;
+    }
+
+    .admin-form input,
+    .admin-form select,
+    .admin-dialog input {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font: inherit;
+    }
+
+    .admin-panel button,
+    .admin-dialog button[type="submit"] {
+      background: #1a56db;
+      color: white;
+    }
+
+    .admin-dialog {
+      width: min(92vw, 400px);
+      border: 0;
+      border-radius: 12px;
+      padding: 22px;
+      box-shadow: 0 12px 40px rgba(0,0,0,.25);
+    }
+
+    .admin-dialog label {
+      display: block;
+      margin: 12px 0 5px;
+      font-weight: bold;
+    }
+
+    .admin-dialog .admin-login-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .admin-error {
+      min-height: 1.2em;
+      color: #b91c1c;
+    }
+
+    .info-box {
+      background-color: #e0f2fe;
+      border-left: 5px solid #0284c7;
+      padding: 12px 15px;
+      margin: 20px 15px;
+      border-radius: 5px;
+      font-size: 14px;
+    }
+    footer {
+      background-color: #1f2937;
+      color: white;
+      text-align: center;
+      padding: 20px 10px;
+      margin-top: 30px;
+    }
+
+    footer h3 {
+      margin-top: 0;
+      color: #60a5fa;
+    }
+
+    footer p {
+      margin: 6px 0;
+      font-size: 14px;
+    }
+
+    footer a {
+      color: #93c5fd;
+      text-decoration: none;
+    }
+
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Sri Lakshmi Fancy Stores</h1>
+    <p>Products &amp; Services • Fast Local Delivery</p>
+  </header>
+
+  <div class="search-container">
+    <input type="text" id="searchBar" placeholder="ప్రొడక్ట్స్ లేదా సర్వీసెస్ వెతకండి..." onkeyup="searchItems()">
+  </div>
+
+  <div class="tabs">
+    <a href="#products"><button type="button">Products</button></a>
+    <a href="#services"><button type="button">Services</button></a>
+    <button type="button" id="customerButton" onclick="openCustomerDetails()">Customer Details</button>
+    <button type="button" id="cartButton" onclick="openCart()">Cart (0)</button>
+    <button type="button" id="adminLoginButton" onclick="openAdminLogin()">Admin Login</button>
+  </div>
+  <dialog class="customer-dialog" id="customerDialog" aria-labelledby="customerDialogTitle">
+    <form id="customerForm">
+      <h2 id="customerDialogTitle">Customer Details</h2>
+      <p class="privacy-note">Enter your details to continue with an order. They are saved only in this browser and will be included in the WhatsApp message when you place an order.</p>
+      <label for="customerName">Full name</label>
+      <input type="text" id="customerName" name="customerName" autocomplete="name" required maxlength="80">
+      <label for="customerPhone">Mobile number</label>
+      <input type="tel" id="customerPhone" name="customerPhone" autocomplete="tel" inputmode="tel" pattern="[0-9+()\s-]{10,18}" title="Enter a valid phone number" required maxlength="18">
+      <label for="customerAddress">Delivery address or pickup details (optional)</label>
+      <textarea id="customerAddress" name="customerAddress" rows="3" maxlength="250"></textarea>
+      <label class="consent" for="shareCustomerDetails">
+        <input type="checkbox" id="shareCustomerDetails" required>
+        <span>I agree to include these details in my WhatsApp order message.</span>
+      </label>
+      <div class="dialog-actions">
+        <button class="save-customer-btn" type="submit">Save Details</button>
+        <button class="clear-customer-btn" type="button" onclick="clearCustomerDetails()">Clear Saved Details</button>
+        <button class="cancel-customer-btn" type="button" onclick="closeCustomerDetails()">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="cart-dialog" id="cartDialog" aria-labelledby="cartTitle">
+    <h2 id="cartTitle">Your Cart</h2>
+    <div id="cartItems" aria-live="polite"></div>
+    <p id="cartEmptyMessage">Your cart is empty.</p>
+    <div class="cart-actions">
+      <button type="button" class="cart-checkout" id="cartCheckoutButton">Checkout with WhatsApp</button>
+      <button type="button" class="cart-close" onclick="closeCart()">Continue Shopping</button>
+    </div>
+  </dialog>
+  <dialog class="admin-dialog" id="adminLoginDialog" aria-labelledby="adminLoginTitle">
+    <form id="adminLoginForm">
+      <h2 id="adminLoginTitle">Admin Login</h2>
+      <p>Sign in to manage the products and services shown on this page.</p>
+      <label for="adminId">Admin ID</label>
+      <input id="adminId" name="adminId" autocomplete="username" required>
+      <label for="adminPassword">Password</label>
+      <input id="adminPassword" name="adminPassword" type="password" autocomplete="current-password" required>
+      <p class="admin-error" id="adminLoginError" role="alert"></p>
+      <div class="admin-login-actions">
+        <button type="submit">Log In</button>
+        <button class="admin-cancel" type="button" onclick="closeAdminLogin()">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <section class="admin-panel" id="adminPanel" hidden aria-labelledby="adminPanelTitle">
+    <h2 id="adminPanelTitle">Admin: Add an Item</h2>
+    <p>Admins can add items and delete any listing. Customers can choose the quantity on each item before ordering.</p>
+    <form class="admin-form" id="addItemForm">
+      <div>
+        <label for="newItemCategory">Type</label>
+        <select id="newItemCategory" required>
+          <option value="products">Product</option>
+          <option value="services">Service</option>
+        </select>
+      </div>
+      <div>
+        <label for="newItemName">Item name</label>
+        <input id="newItemName" maxlength="60" required>
+      </div>
+      <div>
+        <label for="newItemPrice">Price (e.g. ₹100 or ₹5 per side)</label>
+        <input id="newItemPrice" maxlength="40" required>
+        <div><label for="product image"><input type="file", id="newItemImage"></label></div>
+      </div>
+      <button type="submit">Add Item</button>
+    </form>
+    <button type="button" id="adminLogoutButton" style="margin-top:12px;background:#475569">Log Out</button>
+  </section>
+
+  <div class="section" id="products">
+    <h2>Products (ఉత్పత్తులు)</h2>
+    <div class="card-grid">
+      <div class="card item">
+        <h3>Fancy Bangles</h3>
+        <p class="price">₹150</p>
+        <button class="order-btn" onclick="orderNow('Fancy Bangles')">Order Now</button>
+      </div>
+      <div class="card item">
+        <h3>Hair Accessories</h3>
+        <p class="price">₹80</p>
+        <button class="order-btn" onclick="orderNow('Hair Accessories')">Order Now</button>
+      </div>
+      <div class="card item">
+        <h3>Cosmetics Kit</h3>
+        <p class="price">₹350</p>
+        <button class="order-btn" onclick="orderNow('Cosmetics Kit')">Order Now</button>
+      </div>
+      <div class="card item">
+        <h3>Gift Items</h3>
+        <p class="price">₹250</p>
+        <button class="order-btn" onclick="orderNow('Gift Items')">Order Now</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="section" id="services">
+    <h2>Services (సేవలు)</h2>
+    <div class="card-grid">
+      <div class="card item">
+        <h3>Gift Wrapping</h3>
+        <p class="price">₹40</p>
+        <button class="order-btn" onclick="orderNow('Gift Wrapping')">Book Service</button>
+      </div>
+      <div class="card item">
+        <h3>xerox</h3>
+        <p class="price">₹5 per side</p>
+        <button class="order-btn" onclick="orderNow('Xerox')">Book Service</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="info-box">
+    <strong>డెలివరీ &amp; పేమెంట్ వివరాలు:</strong><br>
+    • పేమెంట్స్: <b>PhonePe / Google Pay</b> &amp; GST Invoice Available
+  </div>
+
+  <footer>
+    <h3>Sri Lakshmi Fancy Stores</h3>
+    <p>📞 Phone 1: <a href="tel:+919866033751">+91 98660 33751</a></p>
+    <p>📞 Phone 2: <a href="tel:+919949628014">+91 9949628014</a></p>
+    <p>📧 Email: <a href="mailto:srilakshmifancystores@gmail.com">srilakshmifancystores@gmail.com</a></p>
+    <p>© 2026 Sri Lakshmi Fancy Stores. All rights reserved.</p>
+  </footer>
+
+  <script>
+    const customerDialog = document.getElementById('customerDialog');
+    const customerForm = document.getElementById('customerForm');
+    const customerButton = document.getElementById('customerButton');
+    const adminLoginDialog = document.getElementById('adminLoginDialog');
+    const adminPanel = document.getElementById('adminPanel');
+    const adminLoginForm = document.getElementById('adminLoginForm');
+    const addItemForm = document.getElementById('addItemForm');
+    let customerProfile = null;
+    let pendingItemName = null;
+    let isAdminLoggedIn = false;
+
+    const adminAccounts = [
+      { usernames: ['admin1', 'jksrikanth', 'admin1-jksrikanth'], password: 'Jk' },
+      { usernames: ['admin2', 'vaasanth', 'admin2-vaasanth'], password: 'Jv' }
+    ];
+
+    function searchItems() {
+      const input = document.getElementById('searchBar').value.toLowerCase();
+      const items = document.getElementsByClassName('item');
+      for (let i = 0; i < items.length; i++) {
+        const title = items[i].getElementsByTagName('h3')[0].textContent.toLowerCase();
+        items[i].style.display = title.includes(input) ? '' : 'none';
+      }
+    }
+
+    function fillCustomerForm(profile) {
+      document.getElementById('customerName').value = profile ? profile.name : '';
+      document.getElementById('customerPhone').value = profile ? profile.phone : '';
+      document.getElementById('customerAddress').value = profile ? profile.address : '';
+    }
+
+    function openCustomerDetails(itemName = null) {
+      pendingItemName = itemName;
+      fillCustomerForm(customerProfile);
+      document.getElementById('shareCustomerDetails').checked = false;
+      customerDialog.showModal();
+    }
+
+    function closeCustomerDetails() {
+      pendingItemName = null;
+      customerDialog.close();
+    }
+
+    function clearCustomerDetails() {
+      customerProfile = null;
+      try {
+        localStorage.removeItem('sriLakshmiCustomerDetails');
+      } catch (error) {
+        // The in-memory details are cleared even when browser storage is unavailable.
+      }
+      fillCustomerForm(null);
+      customerButton.textContent = 'Customer Details';
+      document.getElementById('shareCustomerDetails').checked = false;
+    }
+
+    function sendWhatsAppOrder(itemName) {
+      const storeWhatsAppNumber = '919866033751';
+      const message = [
+        `Hi, I would like to order/book: ${itemName}.`,
+        `Customer name: ${customerProfile.name}`,
+        `Customer mobile: ${customerProfile.phone}`,
+        `Delivery/pickup details: ${customerProfile.address || 'Please contact me to confirm.'}`,
+        'Please confirm availability and quantity.'
+      ].join('\n');
+      const whatsappUrl = `https://wa.me/${storeWhatsAppNumber}?text=${encodeURIComponent(message)}`;
+      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+    }
+
+    function orderNow(itemName) {
+      if (!customerProfile) {
+        openCustomerDetails(itemName);
+        return;
+      }
+      sendWhatsAppOrder(itemName);
+    }
+
+    customerForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      customerProfile = {
+        name: document.getElementById('customerName').value.trim(),
+        phone: document.getElementById('customerPhone').value.trim(),
+        address: document.getElementById('customerAddress').value.trim()
+      };
+      try {
+        localStorage.setItem('sriLakshmiCustomerDetails', JSON.stringify(customerProfile));
+      } catch (error) {
+        // Continue with the order if browser storage is unavailable.
+      }
+      customerButton.textContent = 'Edit Customer Details';
+      const itemToOrder = pendingItemName;
+      pendingItemName = null;
+      customerDialog.close();
+      if (itemToOrder) sendWhatsAppOrder(itemToOrder);
+    });
+
+    function openAdminLogin() {
+      document.getElementById('adminLoginError').textContent = '';
+      adminLoginForm.reset();
+      adminLoginDialog.showModal();
+    }
+
+    function closeAdminLogin() {
+      adminLoginDialog.close();
+    }
+
+    adminLoginForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      const username = document.getElementById('adminId').value.trim().toLowerCase();
+      const password = document.getElementById('adminPassword').value;
+      const account = adminAccounts.find(function (entry) {
+        return entry.usernames.includes(username) && entry.password === password;
+      });
+      if (!account) {
+        document.getElementById('adminLoginError').textContent = 'Incorrect admin ID or password. Please try again.';
+        return;
+      }
+      isAdminLoggedIn = true;
+      adminLoginDialog.close();
+      adminPanel.hidden = false;
+      document.getElementById('adminLoginButton').textContent = 'Admin Logged In';
+      adminPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    function addSavedItem(category, name, price) {
+      const section = document.getElementById(category);
+      if (!section) return;
+      const grid = section.querySelector('.card-grid');
+      const card = document.createElement('div');
+      card.className = 'card item';
+      const title = document.createElement('h3');
+      title.textContent = name;
+      const itemPrice = document.createElement('p');
+      itemPrice.className = 'price';
+      itemPrice.textContent = price;
+      const orderButton = document.createElement('button');
+      orderButton.className = 'order-btn';
+      orderButton.type = 'button';
+      orderButton.textContent = 'Add to Cart';
+      card.append(title, itemPrice, orderButton);
+      grid.appendChild(card);
+    }
+
+    function loadAdminItems() {
+      try {
+        const savedItems = JSON.parse(localStorage.getItem('sriLakshmiStoreItems') || '[]');
+        if (!Array.isArray(savedItems)) return;
+        savedItems.forEach(function (item) {
+          if (item && ['products', 'services'].includes(item.category) && item.name && item.price) {
+            addSavedItem(item.category, String(item.name), String(item.price));
+          }
+        });
+      } catch (error) {
+        // Ignore invalid or unavailable browser storage.
+      }
+    }
+
+    addItemForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (!isAdminLoggedIn) return;
+      const item = {
+        category: document.getElementById('newItemCategory').value,
+        name: document.getElementById('newItemName').value.trim(),
+        price: document.getElementById('newItemPrice').value.trim()
+      };
+      if (!item.name || !item.price) return;
+      addSavedItem(item.category, item.name, item.price);
+      try {
+        const savedItems = JSON.parse(localStorage.getItem('sriLakshmiStoreItems') || '[]');
+        savedItems.push(item);
+        localStorage.setItem('sriLakshmiStoreItems', JSON.stringify(savedItems));
+      } catch (error) {
+        alert('Item was added for this session, but could not be saved in this browser.');
+      }
+      addItemForm.reset();
+    });
+
+    document.getElementById('adminLogoutButton').addEventListener('click', function () {
+      isAdminLoggedIn = false;
+      adminPanel.hidden = true;
+      document.getElementById('adminLoginButton').textContent = 'Admin Login';
+    });
+
+    try {
+      const savedProfile = localStorage.getItem('sriLakshmiCustomerDetails');
+      if (savedProfile) {
+        const parsedProfile = JSON.parse(savedProfile);
+        if (parsedProfile && parsedProfile.name && parsedProfile.phone) {
+          customerProfile = {
+            name: String(parsedProfile.name),
+            phone: String(parsedProfile.phone),
+            address: String(parsedProfile.address || '')
+          };
+          customerButton.textContent = 'Edit Customer Details';
+        }
+      }
+    } catch (error) {
+      customerProfile = null;
+    }
+
+    loadAdminItems();
+  </script>
+  <script>
+    (function () {
+      const deletedKey = 'sriLakshmiDeletedItems';
+      let pendingOrderQuantity = 1;
+      let pendingCartCheckout = false;
+      const cartKey = 'sriLakshmiShoppingCart';
+      const cartDialog = document.getElementById('cartDialog');
+      const cartButton = document.getElementById('cartButton');
+      const cartItemsElement = document.getElementById('cartItems');
+      const cartEmptyMessage = document.getElementById('cartEmptyMessage');
+      let cart = [];
+
+      try {
+        const storedCart = JSON.parse(localStorage.getItem(cartKey) || '[]');
+        if (Array.isArray(storedCart)) cart = storedCart.filter(function (item) {
+          return item && item.key && item.name && Number.isInteger(Number(item.quantity)) && Number(item.quantity) > 0;
+        });
+      } catch (error) {
+        cart = [];
+      }
+
+      function saveCart() {
+        try {
+          localStorage.setItem(cartKey, JSON.stringify(cart));
+        } catch (error) {
+          alert('Cart is available for this visit, but could not be saved in this browser.');
+        }
+        renderCart();
+      }
+
+      function renderCart() {
+        cartItemsElement.replaceChildren();
+        const totalQuantity = cart.reduce(function (sum, item) { return sum + Number(item.quantity); }, 0);
+        cartButton.textContent = `Cart (${totalQuantity})`;
+        cartEmptyMessage.hidden = cart.length > 0;
+        document.getElementById('cartCheckoutButton').disabled = cart.length === 0;
+        cart.forEach(function (item) {
+          const row = document.createElement('div');
+          row.className = 'cart-line';
+          const details = document.createElement('div');
+          const name = document.createElement('strong');
+          name.textContent = item.name;
+          const price = document.createElement('p');
+          price.textContent = `${item.price} each`;
+          details.append(name, price);
+          const controls = document.createElement('div');
+          const quantity = document.createElement('input');
+          quantity.className = 'cart-quantity';
+          quantity.type = 'number';
+          quantity.min = '1';
+          quantity.step = '1';
+          quantity.value = String(item.quantity);
+          quantity.setAttribute('aria-label', `Quantity of ${item.name}`);
+          quantity.addEventListener('change', function () {
+            const value = Number(quantity.value);
+            if (!Number.isInteger(value) || value < 1) {
+              quantity.value = String(item.quantity);
+              return;
+            }
+            item.quantity = value;
+            saveCart();
+          });
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'cart-remove';
+          remove.textContent = 'Remove';
+          remove.addEventListener('click', function () {
+            cart = cart.filter(function (entry) { return entry.key !== item.key; });
+            saveCart();
+          });
+          controls.append(quantity, remove);
+          row.append(details, controls);
+          cartItemsElement.appendChild(row);
+        });
+      }
+
+      function addToCart(card) {
+        const quantityInput = card.querySelector('.quantity-control input');
+        const quantity = Number(quantityInput?.value || 1);
+        if (!Number.isInteger(quantity) || quantity < 1) {
+          alert('Please choose a quantity of at least 1.');
+          quantityInput?.focus();
+          return;
+        }
+        const name = card.querySelector('h3')?.textContent.trim() || 'Item';
+        const price = card.querySelector('.price')?.textContent.trim() || '';
+        const key = keyForCard(card);
+        const existing = cart.find(function (item) { return item.key === key; });
+        if (existing) existing.quantity = Number(existing.quantity) + quantity;
+        else cart.push({ key, name, price, quantity });
+        saveCart();
+        const oldText = card.querySelector('.order-btn').textContent;
+        card.querySelector('.order-btn').textContent = 'Added to Cart';
+        window.setTimeout(function () {
+          const button = card.querySelector('.order-btn');
+          if (button) button.textContent = 'Add to Cart';
+        }, 900);
+      }
+
+      window.openCart = function () {
+        renderCart();
+        cartDialog.showModal();
+      };
+      window.closeCart = function () { cartDialog.close(); };
+
+      function sendCartOrder() {
+        if (!cart.length || !customerProfile) return;
+        const storeWhatsAppNumber = '918885352429';
+        const orderLines = cart.map(function (item) {
+          return `• ${item.name} — quantity ${item.quantity} (${item.price} each)`;
+        });
+        const message = [
+          'Hi, I would like to place this order:',
+          ...orderLines,
+          `Customer name: ${customerProfile.name}`,
+          `Customer mobile: ${customerProfile.phone}`,
+          `Delivery/pickup details: ${customerProfile.address || 'Please contact me to confirm.'}`,
+          'Please confirm availability and total amount.'
+        ].join('\n');
+        window.open(`https://wa.me/${storeWhatsAppNumber}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+        cart = [];
+        saveCart();
+        cartDialog.close();
+      }
+
+      document.getElementById('cartCheckoutButton').addEventListener('click', function () {
+        if (!cart.length) return;
+        if (!customerProfile) {
+          pendingCartCheckout = true;
+          cartDialog.close();
+          openCustomerDetails();
+          return;
+        }
+        sendCartOrder();
+      });
+
+      customerForm.addEventListener('submit', function () {
+        if (pendingCartCheckout) {
+          pendingCartCheckout = false;
+          sendCartOrder();
+        }
+      });
+      renderCart();
+
+      function readDeletedItems() {
+        try {
+          const value = JSON.parse(localStorage.getItem(deletedKey) || '[]');
+          return Array.isArray(value) ? value : [];
+        } catch (error) {
+          return [];
+        }
+      }
+
+      function writeDeletedItems(items) {
+        try {
+          localStorage.setItem(deletedKey, JSON.stringify(items));
+        } catch (error) {
+          alert('The change is applied for this visit but could not be saved in this browser.');
+        }
+      }
+
+      function keyForCard(card) {
+        if (card.dataset.itemKey) return card.dataset.itemKey;
+        const category = card.closest('#services') ? 'services' : 'products';
+        const name = card.querySelector('h3')?.textContent.trim() || '';
+        card.dataset.itemKey = `${category}:${name.toLowerCase()}`;
+        return card.dataset.itemKey;
+      }
+      function addCardControls(card) {
+        if (!(card instanceof HTMLElement) || !card.classList.contains('item')) return;
+        const key = keyForCard(card);
+        if (readDeletedItems().includes(key)) {
+          card.remove();
+          return;
+        }
+
+        let quantity = card.querySelector('.quantity-control input');
+        if (!quantity) {
+          const label = document.createElement('label');
+          label.className = 'quantity-control';
+          label.append('Quantity ');
+          quantity = document.createElement('input');
+          quantity.type = 'number';
+          quantity.min = '1';
+          quantity.step = '1';
+          quantity.value = '1';
+          quantity.inputMode = 'numeric';
+          quantity.setAttribute('aria-label', `Quantity for ${card.querySelector('h3')?.textContent.trim() || 'item'}`);
+          label.appendChild(quantity);
+          const orderButton = card.querySelector('.order-btn');
+          if (orderButton) orderButton.before(label);
+          else card.appendChild(label);
+        }
+
+        const cartActionButton = card.querySelector('.order-btn');
+        if (cartActionButton && !cartActionButton.dataset.cartBound) {
+          cartActionButton.removeAttribute('onclick');
+          cartActionButton.textContent = 'Add to Cart';
+          cartActionButton.dataset.cartBound = 'true';
+          cartActionButton.addEventListener('click', function () { addToCart(card); });
+        }
+
+        if (!card.querySelector('.admin-delete')) {
+          const deleteButton = document.createElement('button');
+          deleteButton.type = 'button';
+          deleteButton.className = 'admin-delete';
+          deleteButton.textContent = 'Delete Item';
+          deleteButton.addEventListener('click', function () {
+            if (!isAdminLoggedIn) return;
+            if (!window.confirm(`Delete ${card.querySelector('h3')?.textContent.trim() || 'this item'}?`)) return;
+            const itemKey = keyForCard(card);
+            const deleted = readDeletedItems();
+            if (!deleted.includes(itemKey)) deleted.push(itemKey);
+            writeDeletedItems(deleted);
+            try {
+              const stored = JSON.parse(localStorage.getItem('sriLakshmiStoreItems') || '[]');
+              const remaining = Array.isArray(stored) ? stored.filter(function (item) {
+                return `${item.category}:${String(item.name).trim().toLowerCase()}` !== itemKey;
+              }) : [];
+              localStorage.setItem('sriLakshmiStoreItems', JSON.stringify(remaining));
+            } catch (error) {
+              // The card still disappears for this visit if storage is unavailable.
+            }
+            cart = cart.filter(function (item) { return item.key !== itemKey; });
+            saveCart();
+            card.remove();
+          });
+          card.appendChild(deleteButton);
+        }
+      }
+
+      window.addSavedItem = function (category, name, price) {
+        const section = document.getElementById(category);
+        if (!section) return;
+        const grid = section.querySelector('.card-grid');
+        const key = `${category}:${name.trim().toLowerCase()}`;
+        writeDeletedItems(readDeletedItems().filter(function (deleted) { return deleted !== key; }));
+        const card = document.createElement('div');
+        card.className = 'card item';
+        card.dataset.itemKey = key;
+        const title = document.createElement('h3');
+        title.textContent = name;
+        const itemPrice = document.createElement('p');
+        itemPrice.className = 'price';
+        itemPrice.textContent = price;
+        const orderButton = document.createElement('button');
+        orderButton.className = 'order-btn';
+        orderButton.type = 'button';
+        orderButton.textContent = 'Add to Cart';
+        card.append(title, itemPrice, orderButton);
+        grid.appendChild(card);
+      };
+
+      function setupAllCards() {
+        document.querySelectorAll('.card.item').forEach(addCardControls);
+      }
+
+      window.orderNow = function (itemName) {
+        const button = Array.from(document.querySelectorAll('.card.item .order-btn')).find(function (candidate) {
+          return candidate.getAttribute('onclick')?.includes(itemName) || candidate.closest('.card')?.querySelector('h3')?.textContent.trim() === itemName;
+        });
+        const card = button?.closest('.card.item');
+        const quantityInput = card?.querySelector('.quantity-control input');
+        const quantity = Number(quantityInput?.value || 1);
+        if (!Number.isInteger(quantity) || quantity < 1) {
+          alert('Please choose a quantity of at least 1.');
+          quantityInput?.focus();
+          return;
+        }
+        pendingOrderQuantity = quantity;
+        if (!customerProfile) {
+          openCustomerDetails(itemName);
+          return;
+        }
+        sendWhatsAppOrder(itemName);
+      };
+
+      window.sendWhatsAppOrder = function (itemName) {
+        const storeWhatsAppNumber = '918885352429';
+        const message = [
+          `Hi, I would like to order/book: ${itemName}.`,
+          `Quantity: ${pendingOrderQuantity}`,
+          `Customer name: ${customerProfile.name}`,
+          `Customer mobile: ${customerProfile.phone}`,
+          `Delivery/pickup details: ${customerProfile.address || 'Please contact me to confirm.'}`,
+          'Please confirm availability.'
+        ].join('\n');
+        const whatsappUrl = `https://wa.me/${storeWhatsAppNumber}?text=${encodeURIComponent(message)}`;
+        window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+        pendingOrderQuantity = 1;
+      };
+
+      document.getElementById('adminLoginForm').addEventListener('submit', function () {
+        window.setTimeout(function () {
+          if (isAdminLoggedIn) document.body.classList.add('admin-mode');
+        }, 0);
+      });
+
+      document.getElementById('adminLogoutButton').addEventListener('click', function () {
+        document.body.classList.remove('admin-mode');
+      });
+
+      setupAllCards();
+      const grids = document.querySelectorAll('.card-grid');
+      const observer = new MutationObserver(function (mutations) {
+        mutations.forEach(function (mutation) {
+          mutation.addedNodes.forEach(function (node) {
+            if (node.nodeType !== Node.ELEMENT_NODE) return;
+            if (node.matches('.card.item')) addCardControls(node);
+            node.querySelectorAll?.('.card.item').forEach(addCardControls);
+          });
+        });
+      });
+      grids.forEach(function (grid) { observer.observe(grid, { childList: true }); });
+    })();
+  </script>
+</body>
+</html>
+     
