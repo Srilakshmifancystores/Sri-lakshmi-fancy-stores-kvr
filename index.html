@@ -188,6 +188,15 @@
       font-size: 16px;
     }
 
+    .item-image {
+      display: block;
+      width: 100%;
+      max-height: 180px;
+      margin-bottom: 10px;
+      border-radius: 6px;
+      object-fit: contain;
+    }
+
     .price {
       color: #059669;
       font-weight: bold;
@@ -313,6 +322,18 @@
       border: 1px solid #cbd5e1;
       border-radius: 6px;
       font: inherit;
+    }
+
+    .add-type-controls {
+      margin-top: 8px;
+    }
+
+    .add-type-controls[hidden] {
+      display: none;
+    }
+
+    .add-type-controls button {
+      margin-top: 6px;
     }
 
     .admin-panel button,
@@ -470,7 +491,14 @@
         <select id="newItemCategory" required>
           <option value="products">Product</option>
           <option value="services">Service</option>
+          <option value="__add_type__">+ Add new type...</option>
         </select>
+        <div class="add-type-controls" id="addTypeControls" hidden>
+          <label for="newTypeName">New type name</label>
+          <input id="newTypeName" maxlength="40" autocomplete="off">
+          <button type="button" id="addTypeButton">Add Type</button>
+          <p class="admin-error" id="addTypeError" role="status" aria-live="polite"></p>
+        </div>
       </div>
       <div>
         <label for="newItemName">Item name</label>
@@ -479,7 +507,9 @@
       <div>
         <label for="newItemPrice">Price (e.g. ₹100 or ₹5 per side)</label>
         <input id="newItemPrice" maxlength="40" required>
-        <div><label for="product image"><input type="file", id="newItemImage"></label></div>
+        <label for="newItemImage">Item image (optional, max 1.5 MB)</label>
+        <input type="file" id="newItemImage" accept="image/png,image/jpeg,image/webp,image/gif">
+        <p class="admin-error" id="imageUploadError" role="status" aria-live="polite"></p>
       </div>
       <button type="submit">Add Item</button>
     </form>
@@ -549,9 +579,16 @@
     const adminPanel = document.getElementById('adminPanel');
     const adminLoginForm = document.getElementById('adminLoginForm');
     const addItemForm = document.getElementById('addItemForm');
+    const newItemCategory = document.getElementById('newItemCategory');
+    const addTypeControls = document.getElementById('addTypeControls');
+    const newTypeName = document.getElementById('newTypeName');
+    const customCategoryKey = 'sriLakshmiStoreCategories';
+    const customCategories = [];
+    const addNewTypeOption = newItemCategory.querySelector('option[value="__add_type__"]');
     let customerProfile = null;
     let pendingItemName = null;
     let isAdminLoggedIn = true;
+    let selectedCategory = 'products';
 
     const adminAccounts = [
       { usernames: ['admin1', 'jksrikanth', 'admin1-jksrikanth'], password: 'Jk' },
@@ -684,12 +721,131 @@
       adminPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
 
-    function addSavedItem(category, name, price) {
+    function categoryExists(category) {
+      return ['products', 'services'].includes(category) ||
+        customCategories.some(function (entry) { return entry.id === category; });
+    }
+
+    function addCategorySection(category, label) {
+      const section = document.createElement('section');
+      section.className = 'section';
+      section.id = category;
+      const heading = document.createElement('h2');
+      heading.textContent = label;
+      const grid = document.createElement('div');
+      grid.className = 'card-grid';
+      section.append(heading, grid);
+      const infoBox = document.querySelector('.info-box');
+      if (infoBox) infoBox.before(section);
+      else document.body.appendChild(section);
+
+      const link = document.createElement('a');
+      link.href = `#${category}`;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      link.appendChild(button);
+      document.querySelector('.tabs').appendChild(link);
+    }
+
+    function loadCustomCategories() {
+      try {
+        const savedCategories = JSON.parse(localStorage.getItem(customCategoryKey) || '[]');
+        if (!Array.isArray(savedCategories)) return;
+        savedCategories.forEach(function (entry) {
+          if (!entry || typeof entry.id !== 'string' || !/^category-[a-z0-9-]+$/.test(entry.id) ||
+              typeof entry.label !== 'string' || !entry.label.trim() || entry.label.length > 40 ||
+              categoryExists(entry.id) ||
+              customCategories.some(function (category) { return category.label.toLowerCase() === entry.label.trim().toLowerCase(); })) {
+            return;
+          }
+          const category = { id: entry.id, label: entry.label.trim() };
+          customCategories.push(category);
+          addCategorySection(category.id, category.label);
+          const option = document.createElement('option');
+          option.value = category.id;
+          option.textContent = category.label;
+          newItemCategory.insertBefore(option, addNewTypeOption);
+        });
+      } catch (error) {
+        // Ignore invalid or unavailable browser storage.
+      }
+    }
+
+    function addCustomCategory() {
+      const label = newTypeName.value.trim();
+      const errorElement = document.getElementById('addTypeError');
+      if (!label) {
+        errorElement.textContent = 'Enter a name for the new type.';
+        newTypeName.focus();
+        return;
+      }
+      if (label.length > 40) {
+        errorElement.textContent = 'Type names must be 40 characters or fewer.';
+        newTypeName.focus();
+        return;
+      }
+      if (['Product', 'Service'].concat(customCategories.map(function (category) { return category.label; }))
+          .some(function (existing) { return existing.toLowerCase() === label.toLowerCase(); })) {
+        errorElement.textContent = 'That type already exists.';
+        newTypeName.focus();
+        return;
+      }
+
+      const slug = label.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'type';
+      const baseId = `category-${slug}`;
+      let id = baseId;
+      let suffix = 2;
+      while (categoryExists(id) || document.getElementById(id)) {
+        id = `${baseId}-${suffix++}`;
+      }
+      const category = { id: id, label: label };
+      customCategories.push(category);
+      addCategorySection(category.id, category.label);
+      const option = document.createElement('option');
+      option.value = category.id;
+      option.textContent = category.label;
+      newItemCategory.insertBefore(option, addNewTypeOption);
+      selectedCategory = category.id;
+      newItemCategory.value = category.id;
+      newTypeName.value = '';
+      errorElement.textContent = '';
+      addTypeControls.hidden = true;
+      try {
+        localStorage.setItem(customCategoryKey, JSON.stringify(customCategories));
+      } catch (error) {
+        alert('Type was added for this visit, but could not be saved in this browser.');
+      }
+    }
+
+    newItemCategory.addEventListener('change', function () {
+      if (newItemCategory.value === '__add_type__') {
+        newItemCategory.value = selectedCategory;
+        addTypeControls.hidden = false;
+        document.getElementById('addTypeError').textContent = '';
+        newTypeName.focus();
+        return;
+      }
+      selectedCategory = newItemCategory.value;
+      addTypeControls.hidden = true;
+    });
+
+    document.getElementById('addTypeButton').addEventListener('click', addCustomCategory);
+
+    function addSavedItem(category, name, price, image) {
       const section = document.getElementById(category);
       if (!section) return;
       const grid = section.querySelector('.card-grid');
       const card = document.createElement('div');
       card.className = 'card item';
+      if (image) {
+        const itemImage = document.createElement('img');
+        itemImage.className = 'item-image';
+        itemImage.src = image;
+        itemImage.alt = name;
+        card.appendChild(itemImage);
+      }
       const title = document.createElement('h3');
       title.textContent = name;
       const itemPrice = document.createElement('p');
@@ -708,8 +864,10 @@
         const savedItems = JSON.parse(localStorage.getItem('sriLakshmiStoreItems') || '[]');
         if (!Array.isArray(savedItems)) return;
         savedItems.forEach(function (item) {
-          if (item && ['products', 'services'].includes(item.category) && item.name && item.price) {
-            addSavedItem(item.category, String(item.name), String(item.price));
+          if (item && categoryExists(item.category) && item.name && item.price) {
+            const image = typeof item.image === 'string' &&
+              /^data:image\/(?:png|jpeg|webp|gif);base64,/.test(item.image) ? item.image : '';
+            addSavedItem(item.category, String(item.name), String(item.price), image);
           }
         });
       } catch (error) {
@@ -717,16 +875,50 @@
       }
     }
 
-    addItemForm.addEventListener('submit', function (event) {
+    function readUploadedImage(file) {
+      return new Promise(function (resolve, reject) {
+        const reader = new FileReader();
+        reader.addEventListener('load', function () { resolve(reader.result); });
+        reader.addEventListener('error', function () { reject(new Error('Image could not be read.')); });
+        reader.readAsDataURL(file);
+      });
+    }
+
+    addItemForm.addEventListener('submit', async function (event) {
       event.preventDefault();
       if (!isAdminLoggedIn) return;
+      const imageFile = document.getElementById('newItemImage').files[0];
+      const imageError = document.getElementById('imageUploadError');
+      imageError.textContent = '';
+      if (imageFile && !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(imageFile.type)) {
+        imageError.textContent = 'Choose a PNG, JPEG, WebP, or GIF image.';
+        return;
+      }
+      if (imageFile && imageFile.size > 1500000) {
+        imageError.textContent = 'Choose an image smaller than 1.5 MB.';
+        return;
+      }
+      let image = '';
+      if (imageFile) {
+        const submitButton = addItemForm.querySelector('button[type="submit"]');
+        submitButton.disabled = true;
+        try {
+          image = await readUploadedImage(imageFile);
+        } catch (error) {
+          imageError.textContent = 'The image could not be read. Please choose another file.';
+          return;
+        } finally {
+          submitButton.disabled = false;
+        }
+      }
       const item = {
-        category: document.getElementById('newItemCategory').value,
+        category: newItemCategory.value,
         name: document.getElementById('newItemName').value.trim(),
-        price: document.getElementById('newItemPrice').value.trim()
+        price: document.getElementById('newItemPrice').value.trim(),
+        image: image
       };
-      if (!item.name || !item.price) return;
-      addSavedItem(item.category, item.name, item.price);
+      if (!categoryExists(item.category) || !item.name || !item.price) return;
+      addSavedItem(item.category, item.name, item.price, item.image);
       try {
         const savedItems = JSON.parse(localStorage.getItem('sriLakshmiStoreItems') || '[]');
         savedItems.push(item);
@@ -735,6 +927,8 @@
         alert('Item was added for this session, but could not be saved in this browser.');
       }
       addItemForm.reset();
+      selectedCategory = 'products';
+      addTypeControls.hidden = true;
     });
 
     document.getElementById('adminLogoutButton').addEventListener('click', function () {
@@ -760,6 +954,7 @@
       customerProfile = null;
     }
 
+    loadCustomCategories();
     loadAdminItems();
   </script>
   <script>
@@ -925,7 +1120,7 @@
 
       function keyForCard(card) {
         if (card.dataset.itemKey) return card.dataset.itemKey;
-        const category = card.closest('#services') ? 'services' : 'products';
+        const category = card.closest('.section')?.id || 'products';
         const name = card.querySelector('h3')?.textContent.trim() || '';
         card.dataset.itemKey = `${category}:${name.toLowerCase()}`;
         return card.dataset.itemKey;
@@ -993,7 +1188,7 @@
         }
       }
 
-      window.addSavedItem = function (category, name, price) {
+      window.addSavedItem = function (category, name, price, image) {
         const section = document.getElementById(category);
         if (!section) return;
         const grid = section.querySelector('.card-grid');
@@ -1002,6 +1197,13 @@
         const card = document.createElement('div');
         card.className = 'card item';
         card.dataset.itemKey = key;
+        if (image) {
+          const itemImage = document.createElement('img');
+          itemImage.className = 'item-image';
+          itemImage.src = image;
+          itemImage.alt = name;
+          card.appendChild(itemImage);
+        }
         const title = document.createElement('h3');
         title.textContent = name;
         const itemPrice = document.createElement('p');
