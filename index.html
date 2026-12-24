@@ -313,6 +313,7 @@
 
     .admin-form input,
     .admin-form select,
+    .admin-account-form input,
     .admin-dialog input {
       box-sizing: border-box;
       width: 100%;
@@ -334,6 +335,34 @@
       margin: 6px 0 0;
       color: #475569;
       font-size: 13px;
+    }
+
+    .admin-account-section {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid #bfdbfe;
+    }
+
+    .admin-account-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      align-items: end;
+    }
+
+    .admin-account-form label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+
+    .admin-account-status {
+      min-height: 1.2em;
+      color: #166534;
+    }
+
+    .admin-account-status.error {
+      color: #b91c1c;
     }
 
     .admin-panel button,
@@ -470,8 +499,8 @@
     <form id="adminLoginForm">
       <h2 id="adminLoginTitle">Admin Login</h2>
       <p>Sign in to manage the products and services shown on this page.</p>
-      <label for="adminId">Admin ID</label>
-      <input id="adminId" name="adminId" autocomplete="username" required>
+      <label for="adminEmail">Email</label>
+      <input id="adminEmail" name="email" type="email" autocomplete="username" required>
       <label for="adminPassword">Password</label>
       <input id="adminPassword" name="adminPassword" type="password" autocomplete="current-password" required>
       <p class="admin-error" id="adminLoginError" role="alert"></p>
@@ -509,6 +538,26 @@
       </div>
       <button type="submit">Add Item</button>
     </form>
+    <div class="admin-account-section">
+      <h3>Add an Admin</h3>
+      <p>Create an email-and-password account. The new admin can sign in on their own device.</p>
+      <form class="admin-account-form" id="adminCreateAccountForm">
+        <div>
+          <label for="newAdminEmail">New admin email</label>
+          <input id="newAdminEmail" name="email" type="email" autocomplete="email" required>
+        </div>
+        <div>
+          <label for="newAdminPassword">Temporary password</label>
+          <input id="newAdminPassword" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+        </div>
+        <div>
+          <label for="confirmAdminPassword">Confirm password</label>
+          <input id="confirmAdminPassword" name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+        </div>
+        <button type="submit" id="createAdminButton">Create Admin</button>
+      </form>
+      <p class="admin-account-status" id="adminAccountStatus" role="status" aria-live="polite"></p>
+    </div>
     <button type="button" id="adminLogoutButton" style="margin-top:12px;background:#475569">Log Out</button>
   </section>
 
@@ -567,13 +616,22 @@
     <p>© 2026 Sri Lakshmi Fancy Stores. All rights reserved.</p>
   </footer>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
+    const SUPABASE_URL = 'https://YOUR_PROJECT_REF.supabase.co';
+    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY';
+    const supabaseClient = SUPABASE_URL.includes('YOUR_PROJECT_REF')
+      || SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY')
+      || !window.supabase
+      ? null
+      : window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     const customerDialog = document.getElementById('customerDialog');
     const customerForm = document.getElementById('customerForm');
     const customerButton = document.getElementById('customerButton');
     const adminLoginDialog = document.getElementById('adminLoginDialog');
     const adminPanel = document.getElementById('adminPanel');
     const adminLoginForm = document.getElementById('adminLoginForm');
+    const adminCreateAccountForm = document.getElementById('adminCreateAccountForm');
     const addItemForm = document.getElementById('addItemForm');
     const itemImageInput = document.getElementById('newItemImage');
     const itemImagePreview = document.getElementById('newItemImagePreview');
@@ -583,12 +641,7 @@
     let itemImageProcessing = false;
     let customerProfile = null;
     let pendingItemName = null;
-    let isAdminLoggedIn = true;
-
-    const adminAccounts = [
-      { usernames: ['admin1', 'jksrikanth', 'admin1-jksrikanth'], password: 'Jk' },
-      { usernames: ['admin2', 'jvaasanth', 'admin2-vaasanth'], password: 'Jv' }
-    ];
+    let isAdminLoggedIn = false;
 
     function searchItems() {
       const input = document.getElementById('searchBar').value.toLowerCase();
@@ -689,6 +742,10 @@
     });
 
     function openAdminLogin() {
+      if (isAdminLoggedIn) {
+        adminPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
       document.getElementById('adminLoginError').textContent = '';
       adminLoginForm.reset();
       openDialog(adminLoginDialog);
@@ -698,22 +755,116 @@
       closeDialog(adminLoginDialog);
     }
 
-    adminLoginForm.addEventListener('submit', function (event) {
-      event.preventDefault();
-      const username = document.getElementById('adminId').value.trim().toLowerCase();
-      const password = document.getElementById('adminPassword').value;
-      const account = adminAccounts.find(function (entry) {
-        return entry.usernames.includes(username) && entry.password === password;
+    async function setAdminSession(session) {
+      const loginButton = document.getElementById('adminLoginButton');
+      let isAuthorizedAdmin = false;
+      let verificationFailed = false;
+      if (session && supabaseClient) {
+        try {
+          const { data, error } = await supabaseClient
+            .from('admin_users')
+            .select('user_id')
+            .eq('user_id', session.user.id)
+            .maybeSingle();
+          if (error) throw error;
+          isAuthorizedAdmin = Boolean(data);
+        } catch {
+          document.getElementById('adminLoginError').textContent = 'Could not verify admin access. Please try again later.';
+          verificationFailed = true;
+        }
+      }
+      isAdminLoggedIn = isAuthorizedAdmin;
+      adminPanel.hidden = !isAdminLoggedIn;
+      loginButton.textContent = isAdminLoggedIn ? 'Admin Panel' : 'Admin Login';
+      document.body.classList.toggle('admin-mode', isAdminLoggedIn);
+      return verificationFailed ? null : isAdminLoggedIn;
+    }
+
+    if (supabaseClient) {
+      supabaseClient.auth.onAuthStateChange(function (_event, session) {
+        window.setTimeout(function () {
+          setAdminSession(session);
+        }, 0);
       });
-      if (!account) {
-        document.getElementById('adminLoginError').textContent = 'Incorrect admin ID or password. Please try again.';
+      supabaseClient.auth.getSession()
+        .then(function ({ data, error }) {
+          if (error) throw error;
+          return setAdminSession(data.session);
+        })
+        .catch(function () {
+          document.getElementById('adminLoginError').textContent = 'Could not restore admin sign-in. Please log in again.';
+        });
+    }
+
+    adminLoginForm.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      const errorElement = document.getElementById('adminLoginError');
+      if (!supabaseClient) {
+        errorElement.textContent = 'Admin sign-in is not configured yet. See the Supabase setup instructions.';
         return;
       }
-      isAdminLoggedIn = true;
-      closeDialog(adminLoginDialog);
-      adminPanel.hidden = false;
-      document.getElementById('adminLoginButton').textContent = 'Admin Logged In';
-      adminPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const email = document.getElementById('adminEmail').value.trim().toLowerCase();
+      const password = document.getElementById('adminPassword').value;
+      try {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+          email: email,
+          password: password
+        });
+        if (error) {
+          errorElement.textContent = 'Incorrect email or password. Please try again.';
+          return;
+        }
+        const adminCheck = await setAdminSession(data.session);
+        if (!adminCheck) {
+          await supabaseClient.auth.signOut();
+          errorElement.textContent = adminCheck === null
+            ? 'Could not verify admin access. Please try again later.'
+            : 'This account is not registered as an admin.';
+          return;
+        }
+        errorElement.textContent = '';
+        closeDialog(adminLoginDialog);
+        adminPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } catch {
+        errorElement.textContent = 'Could not sign in. Check your connection and try again.';
+      }
+    });
+
+    adminCreateAccountForm.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      const status = document.getElementById('adminAccountStatus');
+      const createButton = document.getElementById('createAdminButton');
+      status.classList.remove('error');
+      status.textContent = '';
+      if (!isAdminLoggedIn || !supabaseClient) {
+        status.classList.add('error');
+        status.textContent = 'Sign in as an admin before creating accounts.';
+        return;
+      }
+      const email = document.getElementById('newAdminEmail').value.trim().toLowerCase();
+      const password = document.getElementById('newAdminPassword').value;
+      const confirmation = document.getElementById('confirmAdminPassword').value;
+      if (password !== confirmation) {
+        status.classList.add('error');
+        status.textContent = 'The passwords do not match.';
+        return;
+      }
+      createButton.disabled = true;
+      createButton.textContent = 'Creating…';
+      try {
+        const { error } = await supabaseClient.functions.invoke('create-admin', {
+          body: { email: email, password: password }
+        });
+        if (error) throw error;
+        adminCreateAccountForm.reset();
+        status.textContent = 'Admin account created. Share the email and temporary password securely.';
+      } catch (error) {
+        status.classList.add('error');
+        status.textContent = error.message || 'Could not create the admin account. Please try again.';
+      } finally {
+        createButton.disabled = false;
+        createButton.textContent = 'Create Admin';
+      }
     });
 
     function addSavedItem(category, name, price, image) {
@@ -852,10 +1003,16 @@
       itemImageStatus.textContent = 'Choose a photo or take one with your camera.';
     });
 
-    document.getElementById('adminLogoutButton').addEventListener('click', function () {
-      isAdminLoggedIn = false;
-      adminPanel.hidden = true;
-      document.getElementById('adminLoginButton').textContent = 'Admin Login';
+    document.getElementById('adminLogoutButton').addEventListener('click', async function () {
+      try {
+        if (supabaseClient) {
+          const { error } = await supabaseClient.auth.signOut();
+          if (error) throw error;
+        }
+        await setAdminSession(null);
+      } catch {
+        alert('Could not log out. Please try again.');
+      }
     });
 
     try {
