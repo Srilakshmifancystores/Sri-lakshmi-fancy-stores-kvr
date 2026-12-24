@@ -507,8 +507,11 @@
       <div>
         <label for="newItemPrice">Price (e.g. ₹100 or ₹5 per side)</label>
         <input id="newItemPrice" maxlength="40" required>
-        <label for="newItemImage">Item image (optional, max 1.5 MB)</label>
-        <input type="file" id="newItemImage" accept="image/png,image/jpeg,image/webp,image/gif">
+        <label for="newItemImage">Choose a photo from your phone</label>
+        <input type="file" id="newItemImage" accept="image/*">
+        <label for="newItemCamera">Take a new photo</label>
+        <input type="file" id="newItemCamera" accept="image/*" capture="environment">
+        <p>Phone photos are resized automatically before saving.</p>
         <p class="admin-error" id="imageUploadError" role="status" aria-live="polite"></p>
       </div>
       <button type="submit">Add Item</button>
@@ -875,27 +878,62 @@
       }
     }
 
-    function readUploadedImage(file) {
-      return new Promise(function (resolve, reject) {
-        const reader = new FileReader();
-        reader.addEventListener('load', function () { resolve(reader.result); });
-        reader.addEventListener('error', function () { reject(new Error('Image could not be read.')); });
-        reader.readAsDataURL(file);
-      });
+    async function readUploadedImage(file) {
+      const bitmap = await createImageBitmap(file);
+      try {
+        const maxDimension = 1200;
+        const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error('Image canvas is unavailable.');
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise(function (resolve, reject) {
+          canvas.toBlob(function (value) {
+            if (value) resolve(value);
+            else reject(new Error('Image could not be compressed.'));
+          }, 'image/jpeg', 0.82);
+        });
+        return new Promise(function (resolve, reject) {
+          const reader = new FileReader();
+          reader.addEventListener('load', function () { resolve(reader.result); });
+          reader.addEventListener('error', function () { reject(new Error('Image could not be read.')); });
+          reader.readAsDataURL(blob);
+        });
+      } finally {
+        bitmap.close();
+      }
     }
+
+    const imageInputs = [
+      document.getElementById('newItemImage'),
+      document.getElementById('newItemCamera')
+    ];
+    imageInputs.forEach(function (input) {
+      input.addEventListener('change', function () {
+        if (!input.files[0]) return;
+        imageInputs.forEach(function (otherInput) {
+          if (otherInput !== input) otherInput.value = '';
+        });
+        document.getElementById('imageUploadError').textContent = '';
+      });
+    });
 
     addItemForm.addEventListener('submit', async function (event) {
       event.preventDefault();
       if (!isAdminLoggedIn) return;
-      const imageFile = document.getElementById('newItemImage').files[0];
+      const imageFile = imageInputs.map(function (input) { return input.files[0]; }).find(Boolean);
       const imageError = document.getElementById('imageUploadError');
       imageError.textContent = '';
-      if (imageFile && !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(imageFile.type)) {
-        imageError.textContent = 'Choose a PNG, JPEG, WebP, or GIF image.';
+      if (imageFile && !imageFile.type.startsWith('image/')) {
+        imageError.textContent = 'Choose a valid image file.';
         return;
       }
-      if (imageFile && imageFile.size > 1500000) {
-        imageError.textContent = 'Choose an image smaller than 1.5 MB.';
+      if (imageFile && imageFile.size > 15000000) {
+        imageError.textContent = 'Choose a photo smaller than 15 MB.';
         return;
       }
       let image = '';
